@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PAGOS HOCKEY CDP — Frontend v2.13 — 2026-10-29 22:40 ARG (PDF Listado: se abre con casilleros por categoria -no se imprimen-; tildas una o varias y el listado + resumen se recalculan al instante antes de imprimir/guardar) -->
+<!-- PAGOS HOCKEY CDP — Frontend v2.14 — 2026-12-14 21:40 ARG (Delegado Infantiles: ve tambien SUB 8/10/12/14/16, agrupados por sub con titulo y cantidad en Comprobantes, Habilitaciones y Bajas. Requiere Code.gs v1.8) -->
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -415,6 +415,9 @@ td {
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: var(--gray-50); }
 .jugador-nombre { font-weight: 600; }
+/* Titulo de grupo por sub (delegado Infantiles) */
+.fila-sub td { background: var(--lavender-light); color: var(--lavender-dark); font-weight: 800; font-size: 0.8rem; letter-spacing: 0.05em; padding: 8px 12px; }
+.fila-sub .sub-cant { font-weight: 500; opacity: 0.8; margin-left: 6px; }
 
 /* Badges de estado */
 .estado-badge {
@@ -2349,14 +2352,31 @@ async function cargarPagos() {
   cargarPagosUI();
 }
 
+// Agrupado por sub (solo si el equipo tiene mas de una, ej: Infantiles)
+function contarSubs(lista) {
+  const c = {};
+  lista.forEach(x => { const k = x.sub || ''; c[k] = (c[k] || 0) + 1; });
+  return c;
+}
+function filaTituloSub(sub, cant, cols) {
+  return `<tr class="fila-sub"><td colspan="${cols}">${sub || 'SIN SUB'}<span class="sub-cant">· ${cant}</span></td></tr>`;
+}
+
 function cargarPagosUI() {
   const mes = document.getElementById('select-mes').value;
   const tbody = document.getElementById('tabla-pagos');
   tbody.innerHTML = '';
   
   let totalJug = 0, totalPagados = 0, totalBonif = 0;
+  const subsCant = contarSubs(STATE.jugadores);
+  const agrupar = Object.keys(subsCant).length > 1;
+  let subAnterior = null;
   
   STATE.jugadores.forEach(jug => {
+    if (agrupar && (jug.sub || '') !== subAnterior) {
+      subAnterior = jug.sub || '';
+      tbody.innerHTML += filaTituloSub(subAnterior, subsCant[subAnterior], 4);
+    }
     const pago = STATE.pagos.find(p => p.jugadorId === jug.id && p.mes === mes);
     const esBonif = jug.tipoCuota.includes('BONIF') || jug.tipoCuota.includes('BECA');
     
@@ -2436,7 +2456,15 @@ function renderHabilitaciones() {
   const tbody = document.getElementById('tabla-habilitaciones');
   tbody.innerHTML = '';
   
+  const subsCantH = contarSubs(STATE.habilitaciones);
+  const agruparH = Object.keys(subsCantH).length > 1;
+  let subAntH = null;
+
   STATE.habilitaciones.forEach(h => {
+    if (agruparH && (h.sub || '') !== subAntH) {
+      subAntH = h.sub || '';
+      tbody.innerHTML += filaTituloSub(subAntH, subsCantH[subAntH], 4);
+    }
     const estadoHTML = h.habilitado 
       ? '<span class="estado-badge estado-habilitado">✓ Habilitado/a</span>'
       : '<span class="estado-badge estado-inhabilitado">✕ Inhabilitado/a</span>';
@@ -2479,7 +2507,7 @@ function cargarSelectBaja() {
   const select = document.getElementById('baja-jugador');
   select.innerHTML = '<option value="">Seleccionar jugador/a...</option>';
   STATE.jugadores.forEach(j => {
-    select.innerHTML += `<option value="${j.id}">${j.nombre}</option>`;
+    select.innerHTML += `<option value="${j.id}">${j.nombre}${j.sub ? ' — ' + j.sub : ''}</option>`;
   });
 }
 
